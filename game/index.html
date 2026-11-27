@@ -53,18 +53,21 @@
   #score-stamps { font-size: 26px; font-weight: 900; letter-spacing: 1px; color: var(--orange-dark); }
   #score-mission { font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
 
-  #left-cluster { position: absolute; left: 14px; bottom: 14px; padding: 6px 8px 2px; }
+  #left-cluster { position: absolute; left: 14px; bottom: 14px; padding: 8px 10px 9px; }
   #gauges { display: block; }
 
   #compass-wrap {
     position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-    padding: 5px 8px 1px;
+    padding: 6px 9px 6px;
   }
   #compass { display: block; }
 
   #right-cluster { position: absolute; right: 14px; bottom: 14px; width: 208px; }
-  .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-  .bar-label { font-size: 13px; font-weight: 900; letter-spacing: 1px; width: 58px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .bar-label {
+    font-size: 12px; font-weight: 900; letter-spacing: 0.5px; line-height: 1.2;
+    width: 72px; flex: none; white-space: nowrap; padding: 1px 0;
+  }
   .bar {
     flex: 1; height: 13px; background: #d9cdb2; border: 2px solid var(--ink);
     border-radius: 7px; overflow: hidden;

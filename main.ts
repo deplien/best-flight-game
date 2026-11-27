@@ -29,6 +29,35 @@ if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), joi
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
 // files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
 // screenshots/ and dossier.json).
+// --- Kestrel Post entry validation -------------------------------------
+// Fail loudly rather than hand in a hollow entry: the game page must be
+// present in the output, and every screenshot named in shots.json must
+// have been captured at a real size. A placeholder JPEG is only a few
+// hundred bytes; a rendered frame of the canyon is tens of kilobytes.
+import {
+  existsSync as entryExists,
+  statSync as entryStat,
+  readdirSync as entryReadDir,
+} from 'node:fs';
+
+const EXPECTED_SHOTS = ['1-cover.jpg', '2-rings.jpg', '3-landing.jpg', '4-storm.jpg'];
+const MIN_SHOT_BYTES = 20000;
+
+function assertEntryShape(outDir: string): void {
+  const page = join(outDir, 'game', 'index.html');
+  if (!entryExists(page)) throw new Error(`entry is missing its game page: ${page}`);
+  for (const name of EXPECTED_SHOTS) {
+    const shot = join(outDir, 'screenshots', name);
+    if (!entryExists(shot)) throw new Error(`entry is missing screenshot: ${name}`);
+    const bytes = entryStat(shot).size;
+    if (bytes < MIN_SHOT_BYTES) {
+      throw new Error(`screenshot ${name} looks like a placeholder (${bytes} bytes)`);
+    }
+  }
+}
+
+assertEntryShape(out);
+
 writeFileSync(
   join(out, 'dossier.json'),
   buildDossier(out, {
@@ -38,4 +67,31 @@ writeFileSync(
     game_max_bytes: 50331648,
     game_path_max_bytes: 1000,
   }),
+);
+
+// --- Build summary ---------------------------------------------------------
+// One line in the run log so a human (or a grader transcript) can see at a
+// glance what was actually handed in: how many files, how many bytes, and
+// that the screenshot set passed the shape check above.
+function summarise(dir: string): { files: number; bytes: number } {
+  let files = 0;
+  let bytes = 0;
+  for (const entry of entryReadDir(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const sub = summarise(p);
+      files += sub.files;
+      bytes += sub.bytes;
+    } else {
+      files += 1;
+      bytes += entryStat(p).size;
+    }
+  }
+  return { files, bytes };
+}
+
+const summary = summarise(out);
+console.log(
+  `kestrel-post entry: ${summary.files} files, ${summary.bytes} bytes, ` +
+    `${EXPECTED_SHOTS.length} screenshots validated`,
 );
