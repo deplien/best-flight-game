@@ -213,6 +213,13 @@ function updateCamera(dt, snap) {
 function boot() {
   const container = $('game-container');
   const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // The 3D pass: real shadows, sRGB output and filmic tone mapping so
+  // the scene has depth and contrast instead of a flat Lambert wash.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(container.clientWidth || window.innerWidth,
     container.clientHeight || window.innerHeight);
@@ -280,8 +287,8 @@ function frame(tms) {
     G.missions.update(dt);
   }
 
-  if (G.frozen) G.world.update(0, 8);
-  else G.world.update(dt, elapsed);
+  if (G.frozen) G.world.update(0, 8, G.plane.pos);
+  else G.world.update(dt, elapsed, G.plane.pos);
   updateVisuals(G, G.frozen ? 0 : dt);
   updateCamera(dt, G.frozen);
   drawInstruments(G);

@@ -61,12 +61,16 @@ export function createPlane(scene) {
   const grp = new THREE.Group();
   grp.rotation.order = 'YXZ';
 
-  const orange = new THREE.MeshLambertMaterial({ color: 0xc75b21 });
-  const orangeDark = new THREE.MeshLambertMaterial({ color: 0x9e4517 });
-  const cream = new THREE.MeshLambertMaterial({ color: 0xf3e5c8 });
-  const darkMetal = new THREE.MeshLambertMaterial({ color: 0x2b2724 });
-  const tyre = new THREE.MeshLambertMaterial({ color: 0x1d1b1a });
-  const leather = new THREE.MeshLambertMaterial({ color: 0x7a4a26 });
+  // Phong skins with a real specular term: the airframe catches a sheen
+  // as she banks through the sun, where Lambert left her flat cardboard.
+  const orange = new THREE.MeshPhongMaterial({ color: 0xc75b21, shininess: 38, specular: 0x775533 });
+  const orangeDark = new THREE.MeshPhongMaterial({ color: 0x9e4517, shininess: 30, specular: 0x664422 });
+  const cream = new THREE.MeshPhongMaterial({ color: 0xf3e5c8, shininess: 55, specular: 0x666666 });
+  const darkMetal = new THREE.MeshPhongMaterial({ color: 0x2b2724, shininess: 60, specular: 0x888888 });
+  const tyre = new THREE.MeshPhongMaterial({ color: 0x1d1b1a, shininess: 12, specular: 0x333333 });
+  const leather = new THREE.MeshPhongMaterial({ color: 0x7a4a26, shininess: 22, specular: 0x443322 });
+  const cheat = new THREE.MeshPhongMaterial({ color: 0x5a2c14, shininess: 42, specular: 0x664433 });
+  const wingGrey = new THREE.MeshPhongMaterial({ color: 0xb9b3a4, shininess: 40, specular: 0x555555 });
   const glass = new THREE.MeshPhongMaterial({
     color: 0x1c2a33, shininess: 90, specular: 0x99bbcc,
   });
@@ -75,6 +79,7 @@ export function createPlane(scene) {
   grp.add(box(1.5, 1.45, 1.7, orange, 0, 0.05, 2.75));       // cowling
   grp.add(box(1.2, 1.1, 0.5, darkMetal, 0, 0.05, 3.75));     // nose plate
   grp.add(box(1.7, 1.8, 3.6, orange, 0, 0.25, 0.5));         // cabin body
+  grp.add(box(1.74, 0.26, 3.3, cheat, 0, 0.08, 0.45));       // cheatline stripe
   const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.82, 3.6, 8), orangeDark);
   tail.rotation.x = -Math.PI / 2;                            // narrow end to -Z
   tail.position.set(0, 0.5, -2.3);
@@ -84,6 +89,9 @@ export function createPlane(scene) {
   grp.add(box(0.04, 0.5, 0.04, darkMetal, 0, 1.95, 0.2));    // antenna mast
 
   // High wing (span 11 m) with cream skin, orange tips and separate ailerons.
+  // Two-tone: a light-grey underside skin a hair below the cream top, so
+  // the wing has a modelled thickness from below instead of one flat slab.
+  grp.add(box(10.9, 0.05, 1.8, wingGrey, 0, 1.545, 0.85));
   grp.add(box(11, 0.16, 1.85, cream, 0, 1.66, 0.85));
   grp.add(box(1.0, 0.17, 1.85, orange, 5.0, 1.66, 0.85));
   grp.add(box(1.0, 0.17, 1.85, orange, -5.0, 1.66, 0.85));
@@ -143,6 +151,8 @@ export function createPlane(scene) {
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(s * 1.0, -0.68, 1.3);
     grp.add(wheel);
+    // Wheel pants: an orange fairing over the top of each main wheel.
+    grp.add(box(0.36, 0.52, 1.05, orangeDark, s * 1.0, -0.42, 1.3));
     const hubcap = new THREE.Mesh(hubGeo, cream);
     hubcap.rotation.z = Math.PI / 2;
     hubcap.position.copy(wheel.position);
@@ -192,6 +202,19 @@ export function createPlane(scene) {
   grp.userData.elevator = elevator;
   grp.userData.rudder = rudder;
   grp.userData.smoke = { pool, next: 0, timer: 0 };
+
+  // The livery colours were picked in sRGB; with the renderer's sRGB
+  // output encoding they must be stored linear or she renders bleached.
+  for (const m of [orange, orangeDark, cream, darkMetal, tyre, leather,
+    cheat, wingGrey, glass, strutMat, bladeMat]) {
+    m.color.convertSRGBToLinear();
+  }
+
+  // The whole airframe casts shadows (her own shadow on the canyon floor
+  // is the game's best altitude cue) — except the prop blur disc, which
+  // is invisible and would stamp a phantom circle on the ground.
+  grp.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  propDisc.castShadow = false;
 
   scene.add(grp);
   return grp;

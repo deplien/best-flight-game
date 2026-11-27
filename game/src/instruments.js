@@ -46,7 +46,7 @@ function ensureCockpitFrame() {
 // ---------------------------------------------------------------------------
 // Dial helpers. Each dial lives in a 100x150 cell of the 300x150 canvas.
 // ---------------------------------------------------------------------------
-function dialFace(g, cx, cy, r, label) {
+function dialFace(g, cx, cy, r) {
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   g.fillStyle = '#17130f';
@@ -54,10 +54,17 @@ function dialFace(g, cx, cy, r, label) {
   g.lineWidth = 3;
   g.strokeStyle = '#c8b18a';
   g.stroke();
+}
+
+// Face labels are drawn LAST by each gauge (after needles and fills, so
+// nothing overpaints them) at a fixed spot just under the hub: clear of
+// the top numerals, and fully inside the rim — the old spot at the rim's
+// bottom edge left them half-clipped by the bezel.
+function dialLabel(g, cx, cy, text) {
   g.fillStyle = '#e8dcc2';
-  g.font = '900 9px "Arial Narrow", Arial, sans-serif';
+  g.font = '900 8px "Arial Narrow", Arial, sans-serif';
   g.textAlign = 'center';
-  g.fillText(label, cx, cy + r - 7);
+  g.fillText(text, cx, cy + 15);
 }
 
 function needle(g, cx, cy, r, angle, len, color) {
@@ -81,7 +88,7 @@ function dialAngle(v, min, max) {
 }
 
 function drawAirspeed(g, cx, cy, r, P) {
-  dialFace(g, cx, cy, r, 'AIRSPEED KT');
+  dialFace(g, cx, cy, r);
   const kt = P.speed * 1.944;
   // Green arc 40-110 kt, red line at the stall (21 m/s = ~41 kt).
   g.beginPath();
@@ -103,11 +110,12 @@ function drawAirspeed(g, cx, cy, r, P) {
   needle(g, cx, cy, r, dialAngle(kt, 0, 160), r - 9, P.stalled ? '#ff5a3c' : '#f3e5c8');
   g.fillStyle = '#fff';
   g.font = '900 11px "Arial Narrow", Arial, sans-serif';
-  g.fillText(Math.round(kt) + '', cx, cy + 16);
+  g.fillText(Math.round(kt) + '', cx, cy + 31);
+  dialLabel(g, cx, cy, 'AIRSPEED KT');
 }
 
 function drawAltitude(g, cx, cy, r, P) {
-  dialFace(g, cx, cy, r, 'ALTITUDE FT');
+  dialFace(g, cx, cy, r);
   const ft = Math.max(0, P.pos.y * 3.281);
   // Long needle: hundreds of feet (one turn = 1000 ft). Short: thousands.
   const aH = -Math.PI / 2 + (ft % 1000) / 1000 * Math.PI * 2;
@@ -123,11 +131,12 @@ function drawAltitude(g, cx, cy, r, P) {
   needle(g, cx, cy, r, aH, r - 8);
   g.fillStyle = '#fff';
   g.font = '900 11px "Arial Narrow", Arial, sans-serif';
-  g.fillText(Math.round(ft) + '', cx, cy + 16);
+  g.fillText(Math.round(ft) + '', cx, cy + 31);
+  dialLabel(g, cx, cy, 'ALTITUDE FT');
 }
 
 function drawHorizon(g, cx, cy, r, P) {
-  dialFace(g, cx, cy, r, 'HORIZON');
+  dialFace(g, cx, cy, r);
   g.save();
   g.beginPath();
   g.arc(cx, cy, r - 4, 0, Math.PI * 2);
@@ -166,6 +175,9 @@ function drawHorizon(g, cx, cy, r, P) {
   g.arc(cx, cy, 2, 0, Math.PI * 2);
   g.fillStyle = '#ffb43c';
   g.fill();
+  // The label goes on after the sky/ground fills — dialFace's old label
+  // was painted over by them and never seen.
+  dialLabel(g, cx, cy, 'HORIZON');
 }
 
 // ---------------------------------------------------------------------------

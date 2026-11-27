@@ -72,20 +72,20 @@ function makeHeightAt(noise) {
 }
 
 const COL = {
-  canyon: new THREE.Color(0x8a4b32),
-  sand: new THREE.Color(0xd9a066),
-  grass: new THREE.Color(0x9aa653),
-  scrub: new THREE.Color(0xb98d54),
-  rock: new THREE.Color(0x9c6242),
+  canyon: new THREE.Color(0x7e3b26),
+  sand: new THREE.Color(0xe6b173),
+  grass: new THREE.Color(0x93a04e),
+  scrub: new THREE.Color(0xc09a58),
+  rock: new THREE.Color(0x8f5638),
 };
 
 function terrainColor(h, slope, noise, x, z, out) {
-  const jitter = noise.fbm(x * 0.02, z * 0.02, 2) * 0.16 - 0.08;
+  const jitter = noise.fbm(x * 0.02, z * 0.02, 2) * 0.2 - 0.1;
   if (h < -8) out.copy(COL.canyon);
   else if (h < 14) out.copy(COL.sand);
   else if (h < 40) out.copy(COL.scrub);
   else out.copy(COL.grass);
-  if (slope > 0.55) out.lerp(COL.rock, clamp((slope - 0.55) * 1.6, 0, 0.85));
+  if (slope > 0.48) out.lerp(COL.rock, clamp((slope - 0.48) * 1.9, 0, 0.9));
   const m = 1 + jitter;
   out.r = clamp(out.r * m, 0, 1);
   out.g = clamp(out.g * m, 0, 1);
@@ -111,17 +111,23 @@ function buildTerrain(heightAt, noise) {
     const h = pos.getY(i);
     const slope = 1 - nrm.getY(i);
     terrainColor(h, slope * 2.2, noise, x, z, c);
+    // The palette was authored in sRGB; with the renderer's sRGB output
+    // encoding it must be stored linear or the whole country washes out.
+    c.convertSRGBToLinear();
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // Flat shading: each heightfield facet takes one normal, so the ground
+  // reads as modelled low-poly 3D instead of a smooth wash.
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'terrain';
+  mesh.receiveShadow = true;
   return mesh;
 }
 
 function buildLake(group) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0x3d7cae, emissive: 0x0d2c44 });
+  const mat = new THREE.MeshLambertMaterial({ color: 0x2e6ba6, emissive: 0x0a2438 });
   const geo = new THREE.CircleGeometry(82, 20);
   for (let i = 0; i < 24; i++) {
     const z = -1840 + i * 160;
@@ -161,8 +167,8 @@ function buildBoat(group, boatPos) {
 }
 
 function buildMesas(group, heightAt, rng) {
-  const sideMat = new THREE.MeshLambertMaterial({ color: 0xa15c3a });
-  const capMat = new THREE.MeshLambertMaterial({ color: 0xc98d5f });
+  const sideMat = new THREE.MeshLambertMaterial({ color: 0x9c5636, flatShading: true });
+  const capMat = new THREE.MeshLambertMaterial({ color: 0xdca668, flatShading: true });
   let placed = 0, guard = 0;
   while (placed < 14 && guard++ < 300) {
     const x = (rng() * 2 - 1) * 1800;
@@ -177,8 +183,12 @@ function buildMesas(group, heightAt, rng) {
     const mesa = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r, h, 7), sideMat);
     mesa.position.set(x, base + h / 2 - 5, z);
     mesa.rotation.y = rng() * Math.PI;
+    mesa.castShadow = true;
+    mesa.receiveShadow = true;
     group.add(mesa);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 3, 7), capMat);
+    cap.castShadow = true;
+    cap.receiveShadow = true;
     cap.position.set(x, base + h - 5 + 1.5, z);
     cap.rotation.y = mesa.rotation.y;
     group.add(cap);
@@ -199,6 +209,7 @@ function buildRunway(group, rw, withHangar) {
   const white = new THREE.MeshLambertMaterial({ color: 0xf5f2e8, emissive: 0x555048 });
   const strip = new THREE.Mesh(new THREE.BoxGeometry(26, 0.3, rw.len), asphalt);
   strip.position.y = 0.15;
+  strip.receiveShadow = true;
   g.add(strip);
   // Threshold bars at both ends.
   for (const end of [-1, 1]) {
@@ -368,13 +379,14 @@ function buildSky(scene) {
     cv.width = 4; cv.height = 256;
     const ctx = cv.getContext('2d');
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#7fb2dd');
-    grad.addColorStop(0.45, '#cfe3ee');
+    grad.addColorStop(0, '#5f9fd6');
+    grad.addColorStop(0.45, '#c9e0ec');
     grad.addColorStop(0.72, '#f7d9a8');
-    grad.addColorStop(1, '#f2b880');
+    grad.addColorStop(1, '#f0a96e');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 4, 256);
     const tex = new THREE.CanvasTexture(cv);
+    tex.encoding = THREE.sRGBEncoding; // canvas colours are sRGB already
     mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false });
   } catch (e) {
     mat = new THREE.MeshBasicMaterial({ color: 0xf2c99a, side: THREE.BackSide, fog: false });
@@ -392,7 +404,9 @@ function buildSky(scene) {
     rg.addColorStop(1, 'rgba(255,190,110,0)');
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, 128, 128);
-    const smat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthWrite: false });
+    const sunTex = new THREE.CanvasTexture(cv);
+    sunTex.encoding = THREE.sRGBEncoding;
+    const smat = new THREE.SpriteMaterial({ map: sunTex, fog: false, depthWrite: false });
     const sun = new THREE.Sprite(smat);
     sun.scale.setScalar(900);
     sun.position.set(-2900, 620, -900);
@@ -426,9 +440,24 @@ export function buildWorld(scene, rng) {
 
   const sunLight = new THREE.DirectionalLight(0xffd9a0, 1.05);
   sunLight.position.set(-1400, 900, -500);
+  // Shadows: a 2048 map over a ±180 m ortho box that FOLLOWS the plane
+  // (see update), so a 4000 m world still gets crisp local shadows —
+  // the Kestrel's own shadow on the canyon floor included.
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.left = -180;
+  sunLight.shadow.camera.right = 180;
+  sunLight.shadow.camera.top = 180;
+  sunLight.shadow.camera.bottom = -180;
+  sunLight.shadow.camera.near = 50;
+  sunLight.shadow.camera.far = 1100;
+  sunLight.shadow.bias = -0.0002;
+  sunLight.shadow.normalBias = 1.5;
   scene.add(sunLight);
+  scene.add(sunLight.target);
   scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x8a6a4a, 0.55));
-  scene.fog = new THREE.Fog(0xf2c99a, 700, 3400);
+  scene.fog = new THREE.Fog(0xf2c99a, 700, 3800);
+  scene.fog.color.convertSRGBToLinear();
   buildSky(scene);
 
   group.add(buildTerrain(heightAt, noise));
@@ -444,9 +473,28 @@ export function buildWorld(scene, rng) {
   buildProps(group, heightAt, rng);
   const beamPivot = buildLighthouse(group, heightAt);
   const clouds = buildClouds(group, rng);
+  // Every colour in the world was authored in sRGB (see the terrain note):
+  // convert each material once so the sRGB output pass shows the palette
+  // as painted instead of a bleached version of it. Shared materials are
+  // converted exactly once via the Set.
+  const seenMats = new Set();
+  group.traverse(o => {
+    if (!o.isMesh || !o.material || seenMats.has(o.material)) return;
+    seenMats.add(o.material);
+    if (o.material.color) o.material.color.convertSRGBToLinear();
+    if (o.material.emissive) o.material.emissive.convertSRGBToLinear();
+  });
   scene.add(group);
 
-  function update(dt, t) {
+  // The sun keeps its golden-hour bearing but rides with the plane, so
+  // the shadow box above is always centred on the action.
+  const SUN_OFF = new THREE.Vector3(-420, 270, -150);
+  function update(dt, t, focus) {
+    if (focus) {
+      sunLight.position.set(focus.x + SUN_OFF.x, focus.y + SUN_OFF.y, focus.z + SUN_OFF.z);
+      sunLight.target.position.set(focus.x, focus.y, focus.z);
+      sunLight.target.updateMatrixWorld();
+    }
     for (const cl of clouds) {
       cl.g.position.x += cl.speed * dt;
       if (cl.g.position.x > 2100) cl.g.position.x = -2100;
@@ -458,5 +506,5 @@ export function buildWorld(scene, rng) {
     }
   }
 
-  return { group, heightAt, runways: RUNWAYS, boatPos, update };
+  return { group, heightAt, runways: RUNWAYS, boatPos, update, sun: sunLight };
 }

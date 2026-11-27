@@ -101,23 +101,30 @@ const SHOTS = {
   },
 
   // Storm: from the cockpit, fourth contract, tank low, gusts up, the
-  // Kestrel banked over the canyon with one ring left ahead.
+  // Kestrel banked gently over the canyon with the next ring ahead.
+  // Staged ON ring 4's approach line, 130 m out: the cockpit then looks
+  // straight down the canyon — river below, sky above, the gold ring
+  // centred ahead — instead of across it into the east wall. The bank
+  // is LEFT, into the river's westward turn: a right bank rolled the
+  // east wall up across half the frame.
   storm(G) {
     G.missions.startMission(3);
     G.missions.setProgress(3, { phase: 'rings' });
     G.stamps = 640;
     G.cameraMode = 'cockpit';
     G.wind.x = 6; G.wind.z = 3; G.wind.gust = 0.9;
-    const z = 420;
-    const x = riverX(z);
+    const next = G.missions.rings[3];
+    const back = 130;
+    const x = next.x - next.nx * back;
+    const z = next.z - next.nz * back;
     posePlane(G, {
       x, z, y: G.world.heightAt(x, z) + 70,
-      heading: canyonHeading(z), pitch: 0.05, roll: 0.3,
-      speed: 44, throttle: 0.7, fuel: 18,
+      heading: Math.atan2(next.nx, next.nz), pitch: -0.04, roll: -0.2,
+      speed: 47, throttle: 0.75, fuel: 18,
     });
-    const next = G.missions.rings[3];
     aimAt(G, next.x, next.z);
-    setHUD(G, 'STORM POST', 'Ring 4 of 5 — thread the gold rings', '238 m');
+    const dist = Math.round(Math.hypot(next.x - x, next.z - z));
+    setHUD(G, 'STORM POST', 'Ring 4 of 5 — thread the gold rings', dist + ' m');
   },
 };
 
